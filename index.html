@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LPD & Grid Fixture Planner PWA</title>
+  <style>
+    :root {
+      --bg-color: #0b0f19;
+      --panel-bg: #161e2e;
+      --card-bg: #1f293d;
+      --accent: #0ea5e9;
+      --accent-glow: rgba(14, 165, 233, 0.3);
+      --accent-hover: #0284c7;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --fixture-glow: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text-main); min-height: 100vh; padding: 1rem; display: flex; flex-direction: column; align-items: center; }
+
+    header { width: 100%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-icon { background: var(--accent); color: #fff; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.2rem; box-shadow: 0 0 12px var(--accent-glow); }
+    .brand-title { font-size: 1.2rem; font-weight: 700; color: var(--text-main); }
+    .brand-subtitle { font-size: 0.75rem; color: var(--text-muted); }
+
+    .app-layout { width: 100%; max-width: 1200px; display: grid; grid-template-columns: 360px 1fr; gap: 1.25rem; }
+
+    @media (max-width: 900px) {
+      .app-layout { grid-template-columns: 1fr; }
+    }
+
+    .panel { background-color: var(--panel-bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+
+    .section-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; }
+
+    .form-group { display: flex; flex-direction: column; gap: 0.35rem; }
+    label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); display: flex; justify-content: space-between; }
+    
+    input, select { background: #0f172a; border: 1px solid var(--border); color: var(--text-main); padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.9rem; transition: all 0.2s; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+    /* Interactive Controls */
+    .norm-toggle { display: grid; grid-template-columns: 1fr 1fr; background: #0f172a; padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
+    .norm-btn { border: none; background: transparent; color: var(--text-muted); padding: 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+    .norm-btn.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px var(--accent-glow); }
+
+    /* Action Buttons */
+    .btn { border: none; background: var(--accent); color: #fff; padding: 0.65rem 1rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: all 0.2s; }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-secondary { background: #1f293d; color: var(--text-main); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #334155; }
+    .btn-active { background: var(--accent) !important; color: #fff !important; }
+
+    /* Status Badge */
+    .status-badge { padding: 0.85rem; border-radius: 10px; text-align: center; font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: all 0.3s; }
+    .status-pass { background: rgba(34, 197, 94, 0.12); color: var(--success); border: 1px solid var(--success); }
+    .status-fail { background: rgba(239, 68, 68, 0.12); color: var(--danger); border: 1px solid var(--danger); }
+
+    /* Metrics Grid */
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.75rem; }
+    .metric-card { background: #0f172a; padding: 0.85rem 0.75rem; border-radius: 10px; border: 1px solid var(--border); text-align: center; }
+    .metric-val { font-size: 1.15rem; font-weight: 700; color: var(--accent); margin-top: 0.2rem; }
+    .metric-lbl { font-size: 0.7rem; color: var(--text-muted); font-weight: 500; text-transform: uppercase; }
+
+    /* Visualizer & Canvas */
+    .viz-container { position: relative; width: 100%; height: 480px; background: #080c14; border-radius: 10px; border: 1px solid var(--border); overflow: hidden; display: flex; justify-content: center; align-items: center; }
+    canvas { background: #080c14; cursor: grab; width: 100%; height: 100%; display: block; }
+    canvas:active { cursor: grabbing; }
+
+    .canvas-overlay { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 0.5rem; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); padding: 4px; border-radius: 8px; border: 1px solid var(--border); z-index: 10; }
+    .icon-btn { width: 34px; height: 34px; border: none; background: transparent; color: var(--text-main); border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1rem; }
+    .icon-btn:hover { background: rgba(255,255,255,0.15); }
+
+    /* Modal / Export Drawer */
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 100; }
+    .modal.active { display: flex; }
+    .modal-content { background: var(--panel-bg); border: 1px solid var(--border); width: 90%; max-width: 600px; border-radius: 12px; padding: 1.5rem; max-height: 85vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .modal-title { font-size: 1.1rem; font-weight: bold; color: var(--text-main); }
+    .close-btn { background: transparent; border: none; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; padding: 0 0.5rem; }
+    .close-btn:hover { color: #fff; }
+    textarea { width: 100%; height: 220px; background: #0f172a; border: 1px solid var(--border); color: #38bdf8; font-family: monospace; font-size: 0.85rem; padding: 0.75rem; border-radius: 8px; resize: vertical; }
+
+    .toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--accent); color: white; padding: 0.6rem 1.2rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(0,0,0,0.4); opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">⚡</div>
+    <div>
+      <div class="brand-title">LPD & Grid Fixture Planner Pro</div>
+      <div class="brand-subtitle">Calculador Fotométrico & Generador de Grillas Dynamo / Revit</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button class="btn btn-secondary" id="btnExport" onclick="exportRevitData()">📦 Exportar a Revit / Dynamo</button>
+  </div>
+</header>
+
+<div class="app-layout">
+  <!-- Left Panel: Parameters -->
+  <div class="panel">
+    <div class="section-title">
+      <span>1. Marco Normativo</span>
+    </div>
+    <div class="norm-toggle">
+      <button class="norm-btn active" id="btnRetilap" onclick="setStandard('retilap')">RETILAP (CO)</button>
+      <button class="norm-btn" id="btnAshrae" onclick="setStandard('ashrae')">ASHRAE 90.1</button>
+    </div>
+
+    <div class="form-group">
+      <label for="preset">Tipo de Espacio / Recinto</label>
+      <select id="preset" onchange="applyPreset()"></select>
+    </div>
+
+    <div class="section-title" style="margin-top: 0.5rem;">
+      <span>2. Geometría del Recinto</span>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="length">Largo (m)</label>
+        <input type="number" id="length" value="10.0" step="0.5" min="1" oninput="calculate()">
+      </div>
+      <div class="form-group">
+        <label for="width">Ancho (m)</label>
+        <input type="number" id="width" value="8.0" step="0.5" min="1" oninput="calculate()">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="height">Alto Lib. (m)</label>
+        <input type="number" id="height" value="3.0" step="0.1" min="1" oninput="calculate()">
+      </div>
+      <div class="form-group">
+        <label for="targetLux">Objetivo (Lux)</label>
+        <input type="number" id="targetLux" value="500" step="50" oninput="calculate()">
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top: 0.5rem;">
+      <span>3. Datos de Luminaria & Rejilla</span>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="power">Potencia (W)</label>
+        <input type="number" id="power" value="38" step="1" oninput="calculate()">
+      </div>
+      <div class="form-group">
+        <label for="lumens">Flujo (Lm)</label>
+        <input type="number" id="lumens" value="4400" step="100" oninput="calculate()">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="cu">Coef. Util. (CU)</label>
+        <input type="number" id="cu" value="0.65" step="0.05" max="1" min="0.1" oninput="calculate()">
+      </div>
+      <div class="form-group">
+        <label for="mf">Mant. (FM)</label>
+        <input type="number" id="mf" value="0.80" step="0.05" max="1" min="0.1" oninput="calculate()">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Ajuste Manual de Grilla (Nx × Ny)</label>
+      <div class="grid-2">
+        <input type="number" id="overrideNx" placeholder="Nx (Auto)" min="1" oninput="calculate()">
+        <input type="number" id="overrideNy" placeholder="Ny (Auto)" min="1" oninput="calculate()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Panel: Results & Visualizer -->
+  <div class="panel">
+    <div id="statusBadge" class="status-badge status-pass">
+      ✓ CUMPLE NORMATIVA
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-lbl">Superficie</div>
+        <div id="resArea" class="metric-val">80.0 m²</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">Índice Local (K)</div>
+        <div id="resK" class="metric-val">1.48</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">Luminarias (N)</div>
+        <div id="resN" class="metric-val">12 (4×3)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">LPD Resultante</div>
+        <div id="resLPD" class="metric-val">5.70 W/m²</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">LPD Máx. Norma</div>
+        <div id="resMaxLPD" class="metric-val">9.00 W/m²</div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-bottom: 0;">
+      <span>Disposición Espacial 2D & Cotas en Tiempo Real</span>
+      <span style="font-size:0.75rem; color: var(--text-muted); font-weight:normal;">Arrastra para desplazar / Scroll para zoom</span>
+    </div>
+
+    <div class="viz-container" id="canvasWrap">
+      <canvas id="planCanvas"></canvas>
+      <div class="canvas-overlay">
+        <button class="icon-btn" onclick="resetZoom()" title="Restablecer vista">⟲</button>
+        <button class="icon-btn" onclick="zoom(1.2)" title="Acercar">+</button>
+        <button class="icon-btn" onclick="zoom(0.8)" title="Alejar">-</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Exportation Data -->
+<div class="modal" id="exportModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">Matriz de Coordenadas para Revit / Dynamo</div>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <p style="font-size:0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+      Copia el siguiente formato JSON o CSV para importar la posición exacta (X, Y, Z en metros) de cada luminaria directamente en Revit a través de Dynamo o Python Script.
+    </p>
+    <div style="display:flex; gap:0.5rem; margin-bottom: 0.75rem;">
+      <button class="btn btn-secondary" id="btnFormatJson" onclick="switchFormat('json')">Formato JSON</button>
+      <button class="btn btn-secondary" id="btnFormatCsv" onclick="switchFormat('csv')">Formato CSV</button>
+      <button class="btn" style="margin-left: auto;" onclick="copyExportText()">📋 Copiar</button>
+    </div>
+    <textarea id="exportArea" readonly></textarea>
+  </div>
+</div>
+
+<div class="toast" id="toastMsg">¡Copiado al portapapeles!</div>
+
+<script>
+  // Presets
+  const presetsData = [
+    { name: "Oficina Abierta", lux: 500, retilap: 9.0, ashrae: 7.0 },
+    { name: "Oficina Privada", lux: 500, retilap: 10.0, ashrae: 8.0 },
+    { name: "Sala de Juntas", lux: 400, retilap: 11.0, ashrae: 8.5 },
+    { name: "Pasillos / Circulaciones", lux: 150, retilap: 4.5, ashrae: 4.0 },
+    { name: "Aulas de Clase", lux: 500, retilap: 9.5, ashrae: 7.5 },
+    { name: "Almacén / Depósito", lux: 200, retilap: 6.5, ashrae: 5.5 },
+    { name: "Taller Liviano / Ensamble", lux: 500, retilap: 12.0, ashrae: 10.5 },
+    { name: "Laboratorio / Inspección", lux: 750, retilap: 14.0, ashrae: 12.0 },
+    { name: "Local Comercial (Retail)", lux: 500, retilap: 14.0, ashrae: 11.5 },
+    { name: "Parqueadero Cubierto", lux: 100, retilap: 3.0, ashrae: 2.0 }
+  ];
+
+  let currentStandard = 'retilap';
+  let calculatedCoords = [];
+  let exportFormat = 'json';
+  let currentNx = 1, currentNy = 1;
+
+  // Canvas State
+  let panX = 0, panY = 0, zoomLevel = 1.0;
+  let isDragging = false, startX = 0, startY = 0;
+
+  // Canvas Global Ref
+  const canvas = document.getElementById('planCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Setup Select Options
+  const presetSelect = document.getElementById('preset');
+  presetsData.forEach((p, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${p.name} (${p.lux} lx)`;
+    presetSelect.appendChild(opt);
+  });
+
+  function showToast(msg) {
+    const t = document.getElementById('toastMsg');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function setStandard(std) {
+    currentStandard = std;
+    document.getElementById('btnRetilap').classList.toggle('active', std === 'retilap');
+    document.getElementById('btnAshrae').classList.toggle('active', std === 'ashrae');
+    calculate();
+  }
+
+  function applyPreset() {
+    const p = presetsData[presetSelect.value];
+    document.getElementById('targetLux').value = p.lux;
+    calculate();
+  }
+
+  function calculate() {
+    const L = Math.max(0.5, parseFloat(document.getElementById('length').value) || 1);
+    const W = Math.max(0.5, parseFloat(document.getElementById('width').value) || 1);
+    const H = Math.max(0.5, parseFloat(document.getElementById('height').value) || 1);
+    const E = parseFloat(document.getElementById('targetLux').value) || 0;
+    const P = parseFloat(document.getElementById('power').value) || 0;
+    const F = parseFloat(document.getElementById('lumens').value) || 1;
+    const CU = parseFloat(document.getElementById('cu').value) || 0.65;
+    const FM = parseFloat(document.getElementById('mf').value) || 0.8;
+
+    const area = L * W;
+    const k = (L * W) / (H * (L + W));
+
+    // Total Lumens & Required Count
+    const reqLumens = (E * area) / (CU * FM);
+    let totalN = Math.max(1, Math.ceil(reqLumens / F));
+
+    // Grid Matrix calculation
+    const ratio = L / W;
+    let Ny = Math.max(1, Math.round(Math.sqrt(totalN / ratio)));
+    let Nx = Math.max(1, Math.ceil(totalN / Ny));
+
+    // Overrides
+    const oNx = parseInt(document.getElementById('overrideNx').value);
+    const oNy = parseInt(document.getElementById('overrideNy').value);
+    if (!isNaN(oNx) && oNx > 0) Nx = oNx;
+    if (!isNaN(oNy) && oNy > 0) Ny = oNy;
+
+    currentNx = Nx;
+    currentNy = Ny;
+
+    const finalN = Nx * Ny;
+    const lpd = (finalN * P) / area;
+
+    const preset = presetsData[presetSelect.value];
+    const maxLPD = currentStandard === 'retilap' ? preset.retilap : preset.ashrae;
+
+    // Metrics Update
+    document.getElementById('resArea').textContent = `${area.toFixed(1)} m²`;
+    document.getElementById('resK').textContent = k.toFixed(2);
+    document.getElementById('resN').textContent = `${finalN} (${Nx}×${Ny})`;
+    document.getElementById('resLPD').textContent = `${lpd.toFixed(2)} W/m²`;
+    document.getElementById('resMaxLPD').textContent = `${maxLPD.toFixed(2)} W/m²`;
+
+    const badge = document.getElementById('statusBadge');
+    if (lpd <= maxLPD) {
+      const margin = ((1 - lpd / maxLPD) * 100).toFixed(0);
+      badge.className = "status-badge status-pass";
+      badge.textContent = `✓ CUMPLE NORMATIVA (${margin}% margen de ahorro energético)`;
+    } else {
+      const excess = ((lpd / maxLPD - 1) * 100).toFixed(0);
+      badge.className = "status-badge status-fail";
+      badge.textContent = `✕ EXCEDE NORMATIVA (+${excess}% sobre el límite máximo)`;
+    }
+
+    // Coordinates Generation
+    const Sx = L / Nx;
+    const Sy = W / Ny;
+    calculatedCoords = [];
+
+    for (let i = 0; i < Nx; i++) {
+      for (let j = 0; j < Ny; j++) {
+        const x = (i + 0.5) * Sx - L / 2;
+        const y = (j + 0.5) * Sy - W / 2;
+        calculatedCoords.push({
+          id: `Fixture_${i+1}_${j+1}`,
+          x: parseFloat(x.toFixed(3)),
+          y: parseFloat(y.toFixed(3)),
+          z: parseFloat(H.toFixed(3)),
+          power_w: P,
+          lumens: F
+        });
+      }
+    }
+
+    drawCanvas(L, W, Nx, Ny);
+  }
+
+  function drawCanvas(L, W, Nx, Ny) {
+    const wrap = document.getElementById('canvasWrap');
+    if (!wrap) return;
+
+    canvas.width = wrap.clientWidth;
+    canvas.height = wrap.clientHeight;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(canvas.width / 2 + panX, canvas.height / 2 + panY);
+    ctx.scale(zoomLevel, zoomLevel);
+
+    const baseScale = Math.min((canvas.width - 100) / L, (canvas.height - 100) / W);
+    const roomW = L * baseScale;
+    const roomH = W * baseScale;
+
+    // Boundary
+    ctx.strokeStyle = "#0ea5e9";
+    ctx.lineWidth = Math.max(1, 3 / zoomLevel);
+    ctx.strokeRect(-roomW / 2, -roomH / 2, roomW, roomH);
+
+    ctx.fillStyle = "rgba(14, 165, 233, 0.04)";
+    ctx.fillRect(-roomW / 2, -roomH / 2, roomW, roomH);
+
+    const Sx = roomW / Nx;
+    const Sy = roomH / Ny;
+
+    // Grid lines
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.4)";
+    ctx.lineWidth = Math.max(0.5, 1 / zoomLevel);
+    ctx.setLineDash([4, 4]);
+
+    for (let i = 1; i < Nx; i++) {
+      const x = -roomW / 2 + i * Sx;
+      ctx.beginPath(); ctx.moveTo(x, -roomH / 2); ctx.lineTo(x, roomH / 2); ctx.stroke();
+    }
+    for (let j = 1; j < Ny; j++) {
+      const y = -roomH / 2 + j * Sy;
+      ctx.beginPath(); ctx.moveTo(-roomW / 2, y); ctx.lineTo(roomW / 2, y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Fixtures
+    for (let i = 0; i < Nx; i++) {
+      for (let j = 0; j < Ny; j++) {
+        const cx = -roomW / 2 + (i + 0.5) * Sx;
+        const cy = -roomH / 2 + (j + 0.5) * Sy;
+
+        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 20);
+        grad.addColorStop(0, 'rgba(251, 191, 36, 0.9)');
+        grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = Math.max(1, 2 / zoomLevel);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Dimension Annotations
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = `${Math.max(10, 12 / zoomLevel)}px sans-serif`;
+    ctx.textAlign = "center";
+
+    const sxMeters = (L / Nx).toFixed(2);
+    const syMeters = (W / Ny).toFixed(2);
+
+    ctx.fillText(`Sx = ${sxMeters} m`, 0, -roomH / 2 - 12);
+    
+    ctx.save();
+    ctx.translate(-roomW / 2 - 16, 0);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(`Sy = ${syMeters} m`, 0, 0);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // Canvas Mouse & Touch Interactivity
+  canvas.addEventListener('mousedown', (e) => { isDragging = true; startX = e.clientX - panX; startY = e.clientY - panY; });
+  window.addEventListener('mousemove', (e) => {
+    if (isDragging) {
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      const L = parseFloat(document.getElementById('length').value) || 10;
+      const W = parseFloat(document.getElementById('width').value) || 8;
+      drawCanvas(L, W, currentNx, currentNy);
+    }
+  });
+  window.addEventListener('mouseup', () => isDragging = false);
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      isDragging = true;
+      startX = e.touches[0].clientX - panX;
+      startY = e.touches[0].clientY - panY;
+    }
+  });
+  window.addEventListener('touchmove', (e) => {
+    if (isDragging && e.touches.length === 1) {
+      panX = e.touches[0].clientX - startX;
+      panY = e.touches[0].clientY - startY;
+      const L = parseFloat(document.getElementById('length').value) || 10;
+      const W = parseFloat(document.getElementById('width').value) || 8;
+      drawCanvas(L, W, currentNx, currentNy);
+    }
+  });
+  window.addEventListener('touchend', () => isDragging = false);
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    zoomLevel = Math.max(0.4, Math.min(3.0, zoomLevel * factor));
+    const L = parseFloat(document.getElementById('length').value) || 10;
+    const W = parseFloat(document.getElementById('width').value) || 8;
+    drawCanvas(L, W, currentNx, currentNy);
+  }, { passive: false });
+
+  function zoom(f) {
+    zoomLevel = Math.max(0.4, Math.min(3.0, zoomLevel * f));
+    const L = parseFloat(document.getElementById('length').value) || 10;
+    const W = parseFloat(document.getElementById('width').value) || 8;
+    drawCanvas(L, W, currentNx, currentNy);
+  }
+
+  function resetZoom() {
+    panX = 0; panY = 0; zoomLevel = 1.0;
+    const L = parseFloat(document.getElementById('length').value) || 10;
+    const W = parseFloat(document.getElementById('width').value) || 8;
+    drawCanvas(L, W, currentNx, currentNy);
+  }
+
+  // Modal Handlers
+  function exportRevitData() {
+    document.getElementById('exportModal').classList.add('active');
+    switchFormat('json');
+  }
+
+  function closeModal() {
+    document.getElementById('exportModal').classList.remove('active');
+  }
+
+  function switchFormat(fmt) {
+    exportFormat = fmt;
+    document.getElementById('btnFormatJson').classList.toggle('btn-active', fmt === 'json');
+    document.getElementById('btnFormatCsv').classList.toggle('btn-active', fmt === 'csv');
+    updateExportText();
+  }
+
+  function updateExportText() {
+    const area = document.getElementById('exportArea');
+    if (exportFormat === 'json') {
+      area.value = JSON.stringify({
+        project: "LPD & Grid Fixture Planner",
+        standard: currentStandard.toUpperCase(),
+        space_type: presetsData[presetSelect.value].name,
+        total_fixtures: calculatedCoords.length,
+        fixtures: calculatedCoords
+      }, null, 2);
+    } else {
+      let csv = "ID,X_m,Y_m,Z_m,Power_W,Lumens\n";
+      calculatedCoords.forEach(c => {
+        csv += `${c.id},${c.x},${c.y},${c.z},${c.power_w},${c.lumens}\n`;
+      });
+      area.value = csv;
+    }
+  }
+
+  async function copyExportText() {
+    const area = document.getElementById('exportArea');
+    area.select();
+    try {
+      await navigator.clipboard.writeText(area.value);
+      showToast("¡Coordenadas copiadas al portapapeles!");
+    } catch (err) {
+      document.execCommand('copy');
+      showToast("¡Coordenadas copiadas!");
+    }
+  }
+
+  // Window Resize Responsive Canvas
+  window.addEventListener('resize', () => {
+    const L = parseFloat(document.getElementById('length').value) || 10;
+    const W = parseFloat(document.getElementById('width').value) || 8;
+    drawCanvas(L, W, currentNx, currentNy);
+  });
+
+  // Init
+  applyPreset();
+</script>
+</body>
+</html>
